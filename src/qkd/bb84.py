@@ -58,6 +58,7 @@ class ParameterEstimate:
     confidence: float
     alice_key: np.ndarray  # remaining (undisclosed) key bits
     bob_key: np.ndarray
+    key_indices: np.ndarray  # positions of the kept bits within the sifted key
 
 
 # --------------------------------------------------------------------------- #
@@ -209,4 +210,5 @@ def estimate_qber(
         confidence=confidence,
         alice_key=sifted.alice[rest],
         bob_key=sifted.bob[rest],
+        key_indices=rest,
     )

@@ -1,4 +1,4 @@
-"""Run one BB84 session and print a protocol report.
+"""Run one full BB84 session (quantum layer -> final secret key) and print a report.
 
     python scripts/run_bb84.py --n 20000 --noise 0.06
     python scripts/run_bb84.py --n 4000 --ibm              # real QPU (least busy)
@@ -13,8 +13,7 @@ import numpy as np
 
 from qkd.attacks import EntanglingProbe, InterceptResend, eve_information
 from qkd.backends import ibm_sampler, simulator_sampler
-from qkd.bb84 import estimate_qber, generate_raw_rounds, sift
-from qkd.security import BB84_QBER_THRESHOLD, bb84_asymptotic_key_rate
+from qkd.pipeline import run_session
 
 
 def parse_attack(spec: str | None):
@@ -49,13 +48,10 @@ def main():
         sampler, pm = simulator_sampler(args.noise, args.readout), None
         source = f"Aer (depolarizing p={args.noise}, readout={args.readout})"
 
-    rounds = generate_raw_rounds(args.n, sampler, rng, pm, attack)
-    sifted = sift(rounds)
-    est = estimate_qber(sifted, args.sample_frac, rng, args.confidence)
+    res = run_session(args.n, sampler, rng, pm, attack,
+                      sample_fraction=args.sample_frac, confidence=args.confidence)
+    rounds, sifted, est, casc = res.rounds, res.sifted, res.estimate, res.cascade
     true_q = float(np.mean(est.alice_key != est.bob_key)) if len(est.alice_key) else float("nan")
-
-    r_point = bb84_asymptotic_key_rate(est.qber)
-    r_worst = bb84_asymptotic_key_rate(est.qber_upper)
 
     print(f"Backend            : {source}")
     print(f"Eavesdropper       : {attack!r}" if attack else "Eavesdropper       : none")
@@ -65,13 +61,18 @@ def main():
     print(f"QBER estimate      : {est.qber:.4f}")
     print(f"QBER upper ({est.confidence:.0%})  : {est.qber_upper:.4f}")
     print(f"QBER on kept key   : {true_q:.4f}  (oracle, simulation diagnostic only)")
-    print(f"Remaining key      : {len(est.alice_key)} bits")
+    print(f"Key before EC      : {len(est.alice_key)} bits")
     if attack:
-        print(f"Eve's information  : {eve_information(rounds, sifted):.4f} bits/sifted bit (oracle)")
-    print(f"Asymptotic rate    : {r_point:.4f} (point)  {r_worst:.4f} (worst-case Q)")
-    verdict = "ABORT" if est.qber_upper >= BB84_QBER_THRESHOLD else "CONTINUE"
-    print(f"Decision           : {verdict}  (threshold Q = {BB84_QBER_THRESHOLD:.2%})")
-
+        print(f"Eve's information  : {eve_information(rounds, sifted):.4f} bits/sifted bit (oracle, before PA)")
+    if casc is not None:
+        print(f"Cascade leakage    : {casc.leaked_bits} bits  (efficiency f = {casc.efficiency(max(true_q, 1e-9)):.3f})")
+        print(f"Verification       : {'passed' if res.verified else 'FAILED'}")
+    if res.abort_reason:
+        print(f"Result             : ABORT ({res.abort_reason})")
+    else:
+        print(f"Final secret key   : {res.final_length} bits  ({res.secret_bits_per_round:.4f} per raw round)")
+        print(f"Alice == Bob       : {res.keys_match}")
+        print(f"Key (first 64)     : {''.join(map(str, res.alice_final[:64]))}")
 
 if __name__ == "__main__":
     main()
