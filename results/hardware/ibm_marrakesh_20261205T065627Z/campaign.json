@@ -1,0 +1,89 @@
+{
+  "backend": "ibm_marrakesh",
+  "real_hardware": true,
+  "utc": "20261205T065627Z",
+  "seed": 202,
+  "experiments": {
+    "bb84": {
+      "rounds": 100000,
+      "layout": [
+        5
+      ],
+      "params": {
+        "p_z": 0.8
+      },
+      "calibration": {
+        "backend": "ibm_marrakesh",
+        "qubits": [
+          5
+        ],
+        "readout_error": {
+          "5": 0.003173828125
+        },
+        "sx_error": {
+          "5": 0.00016656502542638967
+        }
+      },
+      "job_ids": [
+        "dc9rb7247qes73bk4m60"
+      ],
+      "shots_executed": 101500,
+      "wall_seconds": 43.0
+    },
+    "bb84_ir": {
+      "rounds": 40000,
+      "layout": [
+        5
+      ],
+      "params": {
+        "attack": "InterceptResend(f=0.5)"
+      },
+      "calibration": {
+        "backend": "ibm_marrakesh",
+        "qubits": [
+          5
+        ],
+        "readout_error": {
+          "5": 0.003173828125
+        },
+        "sx_error": {
+          "5": 0.00016656502542638967
+        }
+      },
+      "job_ids": [
+        "dc9rbhq47qes73bk4mt0"
+      ],
+      "shots_executed": 42848,
+      "wall_seconds": 31.7
+    },
+    "e91": {
+      "rounds": 200000,
+      "layout": [
+        5,
+        6
+      ],
+      "params": {},
+      "calibration": {
+        "backend": "ibm_marrakesh",
+        "qubits": [
+          5,
+          6
+        ],
+        "readout_error": {
+          "5": 0.003173828125,
+          "6": 0.003173828125
+        },
+        "sx_error": {
+          "5": 0.00016656502542638967,
+          "6": 0.00033558433607482643
+        },
+        "cz_error": 0.0018366425702622535
+      },
+      "job_ids": [
+        "dc9rbpso36ts73d36agg"
+      ],
+      "shots_executed": 200868,
+      "wall_seconds": 66.6
+    }
+  }
+}

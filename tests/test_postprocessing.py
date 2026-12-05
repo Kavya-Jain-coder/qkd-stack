@@ -115,3 +115,19 @@ def test_eve_knows_nothing_about_final_key_but_would_if_key_too_long():
     # Without compression (l = n) she knows at least what she measured, minus nothing.
     seed = toeplitz_seed(n, n, rng)
     assert eve_final_key_information(known, parity, seed, n) >= known.sum()
+
+
+def test_zero_error_sample_still_reconciles():
+    """Regression (real hardware): a sample with 0 errors must not make Cascade use one
+    giant block. Low true QBER, tiny sample -> keys must still match."""
+    from qkd.bb84 import RawRounds
+    from qkd.pipeline import postprocess
+    rng = np.random.default_rng(7)
+    n = 20_000
+    bits = rng.integers(0, 2, n, dtype=np.uint8)
+    flips = (rng.random(n) < 0.003).astype(np.uint8)
+    rounds = RawRounds(bits, np.zeros(n, np.uint8), np.zeros(n, np.uint8), bits ^ flips)
+    for trial in range(10):
+        res = postprocess(rounds, np.random.default_rng(trial), sample_fraction=0.02)
+        assert res.abort_reason is None, res.abort_reason
+        assert res.keys_match

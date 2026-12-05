@@ -22,7 +22,7 @@ through the same `SamplerV2` interface.
 | E91 with CHSH test, device-independent key rate, compromised-device attack | ✅ |
 | Finite-key analysis: BB84 (general attacks), DI-E91 (collective attacks) | ✅ |
 | IBM hardware pipeline: qubit selection, shot chunking, provenance, rehearsal on Fez snapshot | ✅ |
-| IBM hardware campaign on a real QPU | ⏳ |
+| IBM hardware campaign on a real QPU (ibm_marrakesh, 156-qubit Heron) | ✅ |
 
 ## Results so far
 
@@ -136,6 +136,44 @@ The simulated sessions (points) match the analytic optimum (lines), and every on
 with identical keys. At 3% QBER, BB84 needs about 10⁴ rounds for any key, while DI
 needs about 10⁵ even at Q = 0. That gap is the experimental cost of device independence.
 
+### Real hardware: ibm_marrakesh
+![Results on ibm_marrakesh](results/hardware/ibm_marrakesh_20261205T065627Z/hardware_summary.png)
+
+Run on **ibm_marrakesh** (IBM Heron, 156 qubits). BB84 used qubit 5 and E91 used the
+coupled pair (5, 6), both picked automatically as the lowest-error options in that day's
+calibration. The campaign was 340,000 rounds in three jobs and used **98 s of QPU time**
+(job IDs are in `campaign.json`).
+
+| Experiment | Result |
+|---|---|
+| BB84, 10⁵ rounds | sifted QBER **0.30%**; **35,105-bit finite-key secret key** (ε_sec = 10⁻¹⁰, general attacks), Alice = Bob |
+| BB84 + intercept-resend on 50% | QBER **12.68%** against a predicted 12.73% (theory plus device baseline); Eve's information **0.246** against a theoretical 0.25; protocol **aborts** |
+| E91, 2×10⁵ rounds | **S = 2.743 ± 0.008, 93σ above the classical bound**; key-round QBER 1.10% |
+| DI-E91 key | asymptotic: 20,086 bits; **finite-key (collective attacks): 4,177 bits**, Alice = Bob |
+
+**What the hardware showed that simulation didn't**
+
+- **T1 asymmetry.** Errors are skewed toward bit value 1: 0.53% for Z1 against 0.07% for
+  Z0. A qubit holding |1⟩ relaxes to |0⟩ before readout (energy relaxation), but never
+  the reverse. The X basis shows the same pattern, because Bob's Hadamard maps |−⟩ to |1⟩
+  just before measurement. The symmetric noise models used in simulation miss this.
+- **A Cascade failure mode.** In a 10⁴-round cost probe, the disclosed 673-bit sample had
+  **0 errors**, although the true QBER was about 0.3%. Cascade then used a single block
+  spanning the whole key, which can't detect an even number of errors. Hash verification
+  caught the mismatch and the session aborted safely. Cascade's block size now comes from
+  the Laplace estimate (k+1)/(n+2), and there is a regression test. With the old rule, 3
+  of 10 such sessions failed.
+- **E91 correlators** sit slightly below the ideal ±0.707, and most visibly at A1B2
+  (−0.660). That's the combined effect of CZ gate error, T1 relaxation and readout error on
+  the Bell pair.
+
+**Limits of the hardware claims.** Alice and Bob are neighbouring qubits on one chip,
+and the device's own noise plays the role of the channel. The Bell test therefore can't
+close the locality loophole, and the "device-independent" label refers to the security
+*analysis*, which uses only S and Q. It is not a physical guarantee about separated,
+untrusted devices. The DI finite-key result holds against collective attacks only (see
+above).
+
 ### Hardware campaign: rehearsal on IBM Fez calibration data
 ![Rehearsal on fake Fez](results/hardware/fake_fez_20261205T062741Z/hardware_summary.png)
 
@@ -182,7 +220,7 @@ python scripts/run_e91.py --compromised 1.0           # Eve's devices: Q = 0, S 
 python scripts/e91_analysis.py                        # week-4 figures
 python scripts/finite_key_analysis.py                 # week-5 finite-key figure
 python scripts/hardware_campaign.py --backend fez     # rehearsal on Fez snapshot (local, free)
-python scripts/hardware_campaign.py --real            # real QPU (uses QPU time)
+python scripts/hardware_campaign.py --backend ibm_marrakesh --real   # real QPU (uses QPU time)
 python scripts/hardware_analysis.py results/hardware/<run>   # analyse saved data
 python scripts/run_bb84.py --n 4000 --ibm             # least-busy IBM QPU
 ```

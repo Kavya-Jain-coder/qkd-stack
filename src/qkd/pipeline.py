@@ -52,6 +52,17 @@ class SessionResult:
         return bool(np.array_equal(self.alice_final, self.bob_final))
 
 
+def cascade_block_qber(est: ParameterEstimate) -> float:
+    """Error rate used only to size Cascade's blocks: the Laplace estimate (k+1)/(n+2).
+
+    The raw sample estimate can be exactly 0 when the true QBER is small (found on
+    ibm_marrakesh: 0 errors in a 673-bit sample at Q ~ 0.3%). Cascade then uses a single
+    block spanning the whole key and cannot see an even number of errors; verification
+    catches it, but the session is lost. The Laplace estimate is never 0 and converges
+    to the observed rate for large samples."""
+    return (est.n_errors + 1) / (est.n_sample + 2)
+
+
 def _distill(rounds, sifted, est, rng, length_fn, eps_cor, chsh=None, pre_abort=None, eve_bound=None):
     """Cascade -> verification -> privacy amplification.
 
@@ -71,7 +82,7 @@ def _distill(rounds, sifted, est, rng, length_fn, eps_cor, chsh=None, pre_abort=
     if length_fn(shannon_leak) == 0:
         return abort("no key possible even with ideal error correction")
 
-    casc = cascade(est.alice_key, est.bob_key, est.qber, rng)
+    casc = cascade(est.alice_key, est.bob_key, cascade_block_qber(est), rng)
     if not verify(est.alice_key, casc.corrected, eps_cor, rng):
         return abort("verification failed: residual errors after Cascade", casc)
 

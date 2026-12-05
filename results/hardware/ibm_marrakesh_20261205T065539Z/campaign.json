@@ -1,0 +1,34 @@
+{
+  "backend": "ibm_marrakesh",
+  "real_hardware": true,
+  "utc": "20261205T065539Z",
+  "seed": 101,
+  "experiments": {
+    "bb84": {
+      "rounds": 10000,
+      "layout": [
+        5
+      ],
+      "params": {
+        "p_z": 0.8
+      },
+      "calibration": {
+        "backend": "ibm_marrakesh",
+        "qubits": [
+          5
+        ],
+        "readout_error": {
+          "5": 0.003173828125
+        },
+        "sx_error": {
+          "5": 0.00016656502542638967
+        }
+      },
+      "job_ids": [
+        "dc9rarco36ts73d368f0"
+      ],
+      "shots_executed": 10920,
+      "wall_seconds": 15.7
+    }
+  }
+}

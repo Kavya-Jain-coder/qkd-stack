@@ -86,6 +86,10 @@ def main():
         }
 
     # ---------------- E91 ----------------
+    if not (d / "e91.npz").exists():  # partial run (e.g. a cost probe): summary only, no figure
+        (d / "summary.json").write_text(json.dumps(summary, indent=2, default=float))
+        print(json.dumps(summary, indent=2, default=lambda o: round(float(o), 6)))
+        return
     e = load(d / "e91.npz", E91Rounds)
     c = estimate_chsh(e)
     kr = key_rounds(e)

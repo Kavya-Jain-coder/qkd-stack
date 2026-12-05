@@ -1,0 +1,38 @@
+{
+  "backend": "ibm_marrakesh",
+  "real_hardware": true,
+  "utc": "20261205T065539Z",
+  "bb84": {
+    "rounds": 10000,
+    "sifted": 6731,
+    "qber_all_sifted": 0.002822760362501857,
+    "qber_by_basis_and_bit": {
+      "Z0": 0.0006291286568103177,
+      "Z1": 0.0050729232720355105,
+      "X0": 0.0,
+      "X1": 0.0053475935828877
+    },
+    "asymptotic_session": {
+      "final_bits": 5376,
+      "keys_match": true,
+      "abort": null,
+      "eve_bound_per_bit": 0.05887798021301887,
+      "qber": 0.0,
+      "qber_upper_or_phase_bound": 0.006819390862591788,
+      "key_bits_before_ec": 6058,
+      "cascade_leak": 208
+    },
+    "finite_key_session": {
+      "final_bits": 816,
+      "keys_match": true,
+      "abort": null,
+      "eve_bound_per_bit": 0.8183397928388251,
+      "qber": 0.002512562814070352,
+      "qber_upper_or_phase_bound": 0.25450447220922545,
+      "key_bits_before_ec": 6333,
+      "cascade_leak": 217
+    },
+    "finite_key_rate_per_round": 0.0816,
+    "min_rounds_for_finite_key": 3162.2776601683795
+  }
+}

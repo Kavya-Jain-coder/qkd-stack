@@ -1,0 +1,89 @@
+{
+  "backend": "ibm_marrakesh",
+  "real_hardware": true,
+  "utc": "20261205T065627Z",
+  "bb84": {
+    "rounds": 100000,
+    "sifted": 67854,
+    "qber_all_sifted": 0.003021192560497539,
+    "qber_by_basis_and_bit": {
+      "Z0": 0.0006889856252544549,
+      "Z1": 0.005277456827904943,
+      "X0": 0.001996007984031936,
+      "X1": 0.005274261603375527
+    },
+    "asymptotic_session": {
+      "final_bits": 55874,
+      "keys_match": true,
+      "abort": null,
+      "eve_bound_per_bit": 0.04999206307564843,
+      "qber": 0.003537214443625645,
+      "qber_upper_or_phase_bound": 0.005606107622757154,
+      "key_bits_before_ec": 61069,
+      "cascade_leak": 2024
+    },
+    "finite_key_session": {
+      "final_bits": 35105,
+      "keys_match": true,
+      "abort": null,
+      "eve_bound_per_bit": 0.4158726451367526,
+      "qber": 0.0035897435897435897,
+      "qber_upper_or_phase_bound": 0.08392855631866446,
+      "key_bits_before_ec": 63954,
+      "cascade_leak": 2135
+    },
+    "finite_key_rate_per_round": 0.35105,
+    "min_rounds_for_finite_key": 3162.2776601683795
+  },
+  "bb84_intercept_resend": {
+    "fraction": 0.5,
+    "qber": 0.12678784266984505,
+    "qber_predicted_from_baseline": 0.12726589442037317,
+    "eve_information": 0.24648551219942225,
+    "eve_information_theory": 0.25,
+    "session": {
+      "final_bits": 0,
+      "keys_match": null,
+      "abort": "no key possible even with ideal error correction",
+      "eve_bound_per_bit": 0.569205618230357,
+      "qber": 0.1166832174776564,
+      "qber_upper_or_phase_bound": 0.13433404064079915,
+      "key_bits_before_ec": 18122
+    }
+  },
+  "e91": {
+    "rounds": 200000,
+    "S": 2.743131249416837,
+    "S_sigma": 0.007978010083308403,
+    "violation_sigmas": 93.14744424447602,
+    "correlators": {
+      "A0B1": 0.6916903023354052,
+      "A0B2": 0.7063726808281796,
+      "A1B1": 0.6850527336646867,
+      "A1B2": -0.6600155325885656
+    },
+    "key_round_qber": 0.010966353911432499,
+    "di_asymptotic_rate_per_key_bit": 0.7152712405997319,
+    "asymptotic_session": {
+      "final_bits": 20086,
+      "keys_match": true,
+      "abort": null,
+      "eve_bound_per_bit": 0.23045983827238697,
+      "qber": 0.013146100985957573,
+      "qber_upper_or_phase_bound": 0.01849134044387762,
+      "key_bits_before_ec": 30119,
+      "cascade_leak": 2974
+    },
+    "finite_key_session": {
+      "final_bits": 4177,
+      "keys_match": true,
+      "abort": null,
+      "eve_bound_per_bit": 0.4375437422836871,
+      "qber": 0.01195814648729447,
+      "qber_upper_or_phase_bound": 0.025830478099389178,
+      "key_bits_before_ec": 32797,
+      "cascade_leak": 3301
+    },
+    "min_rounds_for_finite_di_key": 146779.92676220674
+  }
+}
