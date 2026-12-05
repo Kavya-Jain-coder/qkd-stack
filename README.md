@@ -9,7 +9,9 @@ A full QKD pipeline, from qubits to a final secret key: quantum layer, attacks, 
 correction, privacy amplification and security bounds. It runs on Aer and on real IBM QPUs
 through the same `SamplerV2` interface.
 
-**📄 [Technical report (PDF, 7 pages)](paper/report.pdf)** · **▶️ Interactive demo:** `streamlit run streamlit_app.py`
+**▶️ [Live demo](https://kavya-jain-coder.github.io/qkd-stack/)** (runs in the browser, nothing to install) · **📄 [Technical report (PDF, 7 pages)](paper/report.pdf)**
+
+[![Live demo](docs/assets/demo.gif)](https://kavya-jain-coder.github.io/qkd-stack/)
 
 **Headline results on IBM's 156-qubit `ibm_marrakesh`:**
 - BB84: QBER 0.30% and a **35,105-bit secret key** from 10⁵ rounds, secure against general attacks at ε = 10⁻¹⁰
@@ -35,6 +37,7 @@ through the same `SamplerV2` interface.
 | IBM hardware pipeline: qubit selection, shot chunking, provenance, rehearsal on Fez snapshot | ✅ |
 | IBM hardware campaign on a real QPU (ibm_marrakesh, 156-qubit Heron) | ✅ |
 | Interactive Streamlit demo, CI (GitHub Actions), technical report | ✅ |
+| Always-on static web demo (GitHub Pages), cross-checked against Python in CI | ✅ |
 
 ## Results so far
 
@@ -234,7 +237,7 @@ python scripts/finite_key_analysis.py                 # week-5 finite-key figure
 python scripts/hardware_campaign.py --backend fez     # rehearsal on Fez snapshot (local, free)
 python scripts/hardware_campaign.py --backend ibm_marrakesh --real   # real QPU (uses QPU time)
 python scripts/hardware_analysis.py results/hardware/<run>   # analyse saved data
-streamlit run streamlit_app.py                        # interactive demo
+streamlit run streamlit_app.py                        # local demo on the real Qiskit pipeline
 cd paper && tectonic report.tex                       # rebuild the PDF report
 python scripts/run_bb84.py --n 4000 --ibm             # least-busy IBM QPU
 ```
@@ -269,7 +272,8 @@ src/qkd/hardware.py        qubit/pair selection, ChunkingSampler, fake/real IBM 
 src/qkd/backends.py        Aer (ideal/noisy) and IBM Runtime samplers
 scripts/                   experiments and figures
 results/hardware/          raw campaign data (rounds, job IDs, calibration) + summaries
-tests/                     pytest suite (68 tests, incl. UI smoke tests)
+tests/                     pytest suite (74 tests, incl. UI smoke tests and JS-vs-Python cross-check)
+docs/                      static web demo (GitHub Pages): JS port of the pipeline, Born-rule sampling
 streamlit_app.py           interactive demo
 paper/                     technical report (LaTeX + PDF)
 ```

@@ -17,5 +17,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+      - uses: actions/setup-node@v4   # for the browser-engine cross-check
+        with:
+          node-version: "22"
       - run: pip install -e ".[dev]"
       - run: pytest -q

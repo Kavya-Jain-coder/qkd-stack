@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QKD-Stack: quantum key distribution, end to end</title>
+<meta name="description" content="Interactive BB84 and device-independent E91 quantum key distribution with eavesdroppers, Cascade error correction, privacy amplification and finite-key security. Results from IBM quantum hardware.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔑</text></svg>">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>QKD-Stack</h1>
+    <p class="sub">Quantum key distribution from qubits to a shared secret key: BB84 and device-independent E91,
+      with eavesdroppers, Cascade error correction, Toeplitz privacy amplification and finite-key security.</p>
+    <nav>
+      <a href="https://github.com/Kavya-Jain-coder/qkd-stack">Code on GitHub</a>
+      <a href="https://github.com/Kavya-Jain-coder/qkd-stack/blob/main/paper/report.pdf">Technical report (PDF)</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="tabs" role="tablist">
+    <button role="tab" class="tab active" data-tab="bb84">BB84 + eavesdropper</button>
+    <button role="tab" class="tab" data-tab="e91">E91 Bell test</button>
+    <button role="tab" class="tab" data-tab="hw">IBM hardware results</button>
+  </div>
+
+  <!-- BB84 -->
+  <section id="tab-bb84" class="panel active">
+    <div class="grid">
+      <div class="controls card">
+        <label>Rounds (qubits sent) <output id="bb-n-out"></output>
+          <input id="bb-n" type="range" min="0" max="4" step="1" value="2"></label>
+        <label>Channel noise p <output id="bb-p-out"></output>
+          <input id="bb-p" type="range" min="0" max="0.3" step="0.01" value="0.04"></label>
+        <fieldset>
+          <legend>Eavesdropper</legend>
+          <label class="radio"><input type="radio" name="bb-att" value="none" checked> None</label>
+          <label class="radio"><input type="radio" name="bb-att" value="ir"> Intercept-resend</label>
+          <label class="radio"><input type="radio" name="bb-att" value="probe"> Entangling probe</label>
+        </fieldset>
+        <label id="bb-f-wrap" hidden>Fraction intercepted f <output id="bb-f-out"></output>
+          <input id="bb-f" type="range" min="0" max="1" step="0.05" value="0.3"></label>
+        <label id="bb-th-wrap" hidden>Coupling θ (rad) <output id="bb-th-out"></output>
+          <input id="bb-th" type="range" min="0" max="3.14" step="0.05" value="1.0"></label>
+        <label class="check"><input id="bb-finite" type="checkbox" checked> Finite-key security (ε = 10⁻¹⁰)</label>
+        <button id="bb-run" class="primary">Run again</button>
+        <p class="hint">Try intercept-resend at f = 0.5: the QBER jumps to about 12.5% and the protocol aborts.</p>
+      </div>
+      <div class="results">
+        <div class="metrics">
+          <div class="metric"><span>QBER</span><strong id="bb-q">–</strong></div>
+          <div class="metric"><span>Sifted bits</span><strong id="bb-sift">–</strong></div>
+          <div class="metric"><span>Eve's information</span><strong id="bb-eve">–</strong></div>
+          <div class="metric"><span>Final secret key</span><strong id="bb-final">–</strong></div>
+        </div>
+        <div id="bb-status" class="status"></div>
+        <pre id="bb-keys" class="keys"></pre>
+        <div class="card"><h3>Where the bits go</h3><div id="bb-funnel"></div></div>
+        <p class="note">Every error is attributed to Eve, so channel noise costs key even with no attacker.
+          BB84's security threshold is about 11% QBER.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- E91 -->
+  <section id="tab-e91" class="panel">
+    <div class="grid">
+      <div class="controls card">
+        <label>Rounds (Bell pairs) <output id="e-n-out"></output>
+          <input id="e-n" type="range" min="0" max="3" step="1" value="2"></label>
+        <label>Noise per qubit p <output id="e-p-out"></output>
+          <input id="e-p" type="range" min="0" max="0.1" step="0.005" value="0.02"></label>
+        <label>Rounds on Eve's pre-programmed devices <output id="e-c-out"></output>
+          <input id="e-c" type="range" min="0" max="1" step="0.05" value="0"></label>
+        <label class="check"><input id="e-finite" type="checkbox"> Finite-key (collective attacks)</label>
+        <button id="e-run" class="primary">Run again</button>
+        <p class="hint">Slide Eve's devices to 1.0: the key rounds look perfect (QBER 0), but S falls to 2 and the key disappears.</p>
+      </div>
+      <div class="results">
+        <div class="metrics">
+          <div class="metric"><span>CHSH value S</span><strong id="e-s">–</strong></div>
+          <div class="metric"><span>Violation</span><strong id="e-sig">–</strong></div>
+          <div class="metric"><span>Key-round QBER</span><strong id="e-q">–</strong></div>
+          <div class="metric"><span>Final secret key</span><strong id="e-final">–</strong></div>
+        </div>
+        <div id="e-status" class="status"></div>
+        <div class="card"><h3>CHSH correlators: ideal quantum vs measured</h3><div id="e-corr"></div></div>
+        <p class="note">Any classical strategy, including devices programmed by Eve, has S ≤ 2. Quantum
+          mechanics allows up to 2√2 ≈ 2.828. Security follows from S alone: device independence.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hardware -->
+  <section id="tab-hw" class="panel">
+    <div class="metrics" id="hw-metrics"></div>
+    <div class="card"><img src="assets/hardware_summary.png" alt="Results on ibm_marrakesh" class="full"></div>
+    <p class="note">Run on IBM's 156-qubit <b>ibm_marrakesh</b> (Heron): 340,000 rounds, 98 s of QPU time; raw data
+      and job IDs are in the repository. Alice and Bob are neighbouring qubits on one chip, and the device noise is
+      the channel. “Device-independent” refers to the security analysis; a single-chip Bell test cannot close the
+      locality loophole.</p>
+  </section>
+
+  <footer>
+    <p>The browser simulation samples measurement outcomes exactly from the Born rule (BB84 and E91 only involve 1- and
+      2-qubit circuits) and runs a JavaScript port of the Python pipeline. Automated tests check the port against the
+      Python package and closed-form theory. The reference implementation (Qiskit) is
+      <a href="https://github.com/Kavya-Jain-coder/qkd-stack">on GitHub</a>.</p>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
