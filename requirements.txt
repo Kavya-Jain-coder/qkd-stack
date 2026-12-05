@@ -1,0 +1,8 @@
+# For Streamlit Community Cloud (the app imports the package from src/).
+qiskit>=2.0
+qiskit-aer>=0.15
+qiskit-ibm-runtime>=0.30
+numpy
+scipy
+matplotlib
+streamlit>=1.40
