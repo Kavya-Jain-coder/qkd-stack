@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qkd-stack"
+version = "0.1.0"
+description = "End-to-end QKD: BB84 and device-independent E91 with finite-key security analysis on IBM Quantum hardware"
+requires-python = ">=3.10"
+dependencies = [
+    "qiskit>=2.0",
+    "qiskit-aer>=0.15",
+    "qiskit-ibm-runtime>=0.30",
+    "numpy",
+    "scipy",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
