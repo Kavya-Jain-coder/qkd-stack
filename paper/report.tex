@@ -1,0 +1,293 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\graphicspath{{../results/}}
+\captionsetup{font=small,labelfont=bf}
+
+\newcommand{\h}{h}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\ket}[1]{|#1\rangle}
+
+\title{\textbf{End-to-End Quantum Key Distribution:\\
+BB84 and Device-Independent E91\\ with Finite-Key Security Analysis\\ on IBM Quantum Hardware}}
+\author{Kavya Jain\\[2pt]\small\url{https://github.com/Kavya-Jain-coder/qkd-stack}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present an open-source, fully tested implementation of quantum key distribution
+(QKD) that takes raw qubits to identical, information-theoretically secret keys. It
+covers two protocols: BB84, and entanglement-based E91 with a CHSH test analysed
+device-independently. The classical post-processing chain implements Cascade information
+reconciliation with complete leakage accounting, hash-based verification, Toeplitz
+privacy amplification, and finite-key security bounds. Against an intercept-resend
+eavesdropper we compute Eve's \emph{exact} information about the final key with
+$\mathrm{GF}(2)$ linear algebra and confirm that it is zero at the protocol's key length.
+On IBM's 156-qubit \texttt{ibm\_marrakesh} processor we measure a sifted QBER of
+$0.30\%$ and distil a $35{,}105$-bit BB84 key secure against general attacks at
+$\eps_{\rm sec}=10^{-10}$ from $10^5$ rounds. We observe a CHSH value of
+$S = 2.743 \pm 0.008$, which is $93\sigma$ above the classical bound, and an
+intercept-resend signature of $12.68\%$ QBER against a predicted $12.73\%$. The hardware
+also exposed a T1-induced error asymmetry and a failure mode of Cascade that symmetric
+simulations miss.
+\end{abstract}
+
+\section{Introduction}
+QKD lets two parties, Alice and Bob, establish a shared secret key whose security rests
+on quantum mechanics rather than computational assumptions~\cite{bb84,ekert,scarani}.
+Textbook treatments usually stop at showing that an eavesdropper raises the quantum bit
+error rate (QBER). A deployable protocol has to do considerably more. It must
+\emph{estimate} the error rate from finite samples, \emph{correct} errors over a public
+channel while accounting for every bit disclosed, \emph{verify} that the keys agree,
+\emph{compress} away the eavesdropper's knowledge, and \emph{size} the final key with a
+security proof that is valid for a finite number of rounds.
+
+This project implements that whole chain and tests every stage against closed-form
+theory. Section~\ref{sec:protocols} describes the protocols and attacks.
+Section~\ref{sec:post} covers post-processing, Section~\ref{sec:finite} the finite-key
+analysis, and Section~\ref{sec:hw} the results from IBM hardware.
+
+\paragraph{Scope.} On a single chip, ``Alice'' and ``Bob'' are qubits on the same
+processor, and the device's own noise plays the role of the quantum channel. This is an
+\emph{emulation} for studying protocols and security analysis. It is not a link over
+fibre or free space.
+
+\section{Protocols and attacks}\label{sec:protocols}
+\subsection{BB84}
+Alice prepares $\ket{b}$ in the $Z$ or $X$ basis, and Bob measures in a random basis.
+Each round is a one-qubit circuit with the channel written as an explicit \texttt{id}
+gate between barriers, so the transpiler cannot cancel Alice's $H$ against Bob's.
+There are only 8 distinct circuit types, so a session of $N$ rounds is executed as a
+single job of 8 circuits, with shot counts equal to the number of rounds of each type.
+Shots are i.i.d., so this is statistically identical to running one circuit per round.
+A depolarising channel of strength $p$ yields $Q = p/2$ (Fig.~\ref{fig:noise}).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{qber_vs_noise.png}
+\caption{BB84 under depolarising noise. Left: measured QBER against $Q=p/2$. Right:
+Shor--Preskill rate $1-2\h(Q)$, which reaches zero at $Q\approx 11\%$.}
+\label{fig:noise}
+\end{figure}
+
+\subsection{Eavesdropping}
+Eve acts between Alice and the channel. We implement two attacks.
+
+\emph{Intercept-resend} on a fraction $f$ of the qubits gives QBER $f/4$ and
+information $I_E = f/2$ per sifted bit.
+
+The \emph{entangling probe} couples the signal to an ancilla with a controlled-$R_Y(\theta)$
+gate, applied in a random basis. Eve reads the ancilla out with the Helstrom measurement,
+which we verify to be optimal with an exact statevector test. This gives
+\begin{equation}
+Q = \tfrac14\bigl(1-\cos\tfrac{\theta}{2}\bigr),\qquad
+I_E = \tfrac12\Bigl[1-\h\Bigl(\tfrac{1-\sin(\theta/2)}{2}\Bigr)\Bigr].
+\end{equation}
+Eve's information is measured from her simulated records, conditioned on the public basis
+announcement, and matches theory to within $0.006$ bits. Key extraction with one-way
+communication is possible while $I_{AB}=1-\h(Q)$ exceeds $I_E$. The break-even QBERs are
+$17.1\%$ for intercept-resend, $15.3\%$ for the probe, and $14.6\%$ for the optimal
+individual attack~\cite{fuchs}, which equals $(1-1/\sqrt2)/2$ and provides an
+independent check (Fig.~\ref{fig:attacks}).
+
+Channel noise hides Eve. With an exact binomial test (1\% false-alarm rate, 99\% power)
+on $10^4$ disclosed bits and channel noise $p=0.1$, an intercept fraction of about 5\% is
+undetectable. This is why security proofs attribute \emph{every} error to Eve.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\linewidth]{information_tradeoff.png}\hfill
+\includegraphics[width=0.49\linewidth]{privacy_amplification.png}
+\caption{Left: Eve's measured information against the QBER she induces, for the two
+implemented attacks and the optimal-attack bound. Right: Eve's \emph{exact} information
+about the final key (GF(2) rank) against output length $\ell$, for intercept-resend
+($f=0.15$). It is identically zero up to (unknown bits $-$ disclosed parities); the
+protocol's $\ell$ (green) lies well below that point.}
+\label{fig:attacks}
+\end{figure}
+
+\subsection{E91 with a CHSH test}
+Alice and Bob share $\ket{\Phi^+}$ and measure $\cos t\,Z + \sin t\,X$. Alice uses
+$t\in\{0,\pi/2\}$ and Bob uses $t\in\{0,\pi/4,-\pi/4\}$. Rounds with $(0,0)$ form the
+key; the rest give
+$S=E(A_0,B_1)+E(A_0,B_2)+E(A_1,B_1)-E(A_1,B_2)$~\cite{chsh}. All six correlators match
+$\cos(t_A-t_B)$ exactly in statevector tests. Security is device-independent (DI):
+against collective attacks, Eve's information per key bit is bounded by~\cite{acin,pironio}
+\begin{equation}
+\chi(S)=\h\!\left(\tfrac{1+\sqrt{(S/2)^2-1}}{2}\right),\qquad r = 1-\h(Q)-\chi(S).
+\end{equation}
+For noisy Bell pairs (Werner states) the threshold is $Q=7.15\%$, against $11\%$ for
+trusted-device BB84. In the \emph{compromised-devices} attack, Eve pre-programs both
+devices to output a shared bit she knows on a fraction $f$ of the rounds. The key-round
+QBER stays at exactly $0$ for every $f$, while $S$ falls along $(1-f)2\sqrt2+2f$
+(Fig.~\ref{fig:e91}). Only the Bell test detects her. A GF(2) check confirms that she
+ends with zero bits of the final key.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{e91_device_attack.png}
+\caption{Compromised devices. Left: $S$ falls to the classical bound while the QBER stays
+at $0$. Right: a trusted-device analysis would accept rate 1. The DI bound $1-\chi(S)$
+always stays below the fraction Eve truly does not know, $1-f$.}
+\label{fig:e91}
+\end{figure}
+
+\section{Classical post-processing}\label{sec:post}
+\paragraph{Parameter estimation.} A random subset of the sifted key is disclosed, and
+the QBER is bounded above by a one-sided Clopper--Pearson interval~\cite{clopper}.
+
+\paragraph{Reconciliation.} Cascade~\cite{cascade} uses 4 passes with block sizes
+$k_1=\lceil 0.73/Q\rceil$, $k_i=2^{i-1}k_1$. Every disclosed parity is recorded as an
+index set, so leakage is known exactly rather than estimated. In 240 frames of $10^4$
+bits with $Q$ from 0.5\% to 11\%, no frame retained an error. The efficiency
+$f=\text{leak}/n\h(Q)$ was $1.11$--$1.21$, consistent with the literature for the
+original protocol. A Toeplitz hash tag of 50 bits ($\eps_{\rm cor}=10^{-15}$) then
+verifies agreement.
+
+\paragraph{Privacy amplification.} The final key is $y=Tx$ for a random Toeplitz matrix
+$T$, a 2-universal family~\cite{carter}, computed by FFT convolution in
+$O(n\log n)$. By the leftover hash lemma~\cite{renner} the length is
+\begin{equation}
+\ell = n\,[1-\beta] - \text{leak}_{\rm EC} - \log_2\frac{2}{\eps_{\rm sec}^2\,\eps_{\rm cor}},
+\end{equation}
+where $\beta$ is the protocol's bound on Eve's knowledge per bit: $\h(e_{\rm ph})$ for
+BB84, $\chi(S)$ for DI-E91.
+
+\paragraph{Exact leakage.} Against an intercept-resend eavesdropper, Eve knows some key
+bits exactly and has no information about the rest, the set $U$. With the matrix $P$ of
+disclosed Cascade parities, her information about $y$ is
+\begin{equation}
+I(y;E)=\ell-\operatorname{rank}_{\mathrm{GF}(2)}\!\begin{bmatrix}T_U\\P_U\end{bmatrix}+\operatorname{rank}_{\mathrm{GF}(2)}P_U .
+\end{equation}
+For $n=5{,}445$, with 412 bits known to Eve and 1{,}686 parities disclosed, this is exactly
+$0$ at the protocol's $\ell=1{,}416$, and becomes positive only beyond
+$\ell\approx3{,}350$ (Fig.~\ref{fig:attacks}, right).
+
+\section{Finite-key security}\label{sec:finite}
+\paragraph{BB84 against general attacks~\cite{tomamichel}.} The key comes from the $n$
+$Z$-basis sifted bits. The phase error is estimated from the $k$ $X$-basis bits, all of
+which are disclosed. If the observed $X$ error rate is at most $Q_{\rm tol}$, then
+\begin{equation}
+\ell = n[1-\h(Q_{\rm tol}+\mu)] - \text{leak}_{\rm EC} - \log_2\frac{2}{\eps_{\rm sec}^2\eps_{\rm cor}},\quad
+\mu=\sqrt{\frac{n+k}{nk}\,\frac{k+1}{k}\,\ln\frac{2}{\eps_{\rm sec}}}.
+\end{equation}
+The basis bias $p_Z$ is optimised for each $N$.
+
+\paragraph{DI-E91 against collective attacks.} Each correlator gets a Hoeffding
+bound~\cite{hoeffding}, $S_{\rm low}=\hat S-\sum_{ab}\sqrt{2\ln(4/\eps_{\rm PE})/N_{ab}}$.
+The quantum AEP~\cite{aep} converts the per-round entropy $1-\chi(S_{\rm low})$ into a
+smooth min-entropy at a cost of $4\sqrt n\log_2(2+\sqrt2)\sqrt{\log_2(2/\eps_s^2)}$. We
+do not implement security against fully general attacks, which would require the entropy
+accumulation theorem~\cite{eat}.
+
+Simulated sessions agree with the analytic optimum. For BB84 at 3\% QBER and $10^5$
+rounds, the session gives 0.1801 secret bits per round against an analytic 0.1803. For DI
+at $10^6$ rounds, it gives 0.1823 against 0.1824 (Fig.~\ref{fig:finite}). BB84 yields a
+key from about $10^4$ rounds, whereas DI needs about $10^5$ even at $Q=0$. This gap is the
+experimental cost of device independence.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{finite_key.png}
+\caption{Finite-key rate against number of rounds. Lines show the analytic optimum,
+points show simulated end-to-end sessions, and dotted lines show the $N\to\infty$
+limits.}
+\label{fig:finite}
+\end{figure}
+
+\section{IBM hardware}\label{sec:hw}
+\paragraph{Method.} The campaign code selects the lowest-error qubit for BB84 and the
+lowest-error coupled pair for E91 from the day's calibration data. It records every job
+ID and saves the raw rounds, so the data can be re-analysed without QPU access. It was
+first rehearsed on a calibration snapshot of \texttt{ibm\_fez} through the same runtime
+code path. The rehearsal revealed that IBM Runtime's sampler requires every circuit in a
+job to use the same shot count. A chunking layer therefore splits requests into pieces of
+one common size, chosen to minimise executed shots (about 1\% overhead), and discards the
+surplus shots, which is unbiased because shots are i.i.d.
+
+\paragraph{Results.} The campaign ran on \texttt{ibm\_marrakesh} (IBM Heron, 156 qubits),
+using qubit 5 for BB84 and the pair (5, 6) for E91. It comprised 340{,}000 rounds and
+consumed 98\,s of QPU time. Results are shown in Table~\ref{tab:hw} and
+Fig.~\ref{fig:hw}.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lll@{}}\toprule
+Experiment & Measured & Reference \\\midrule
+BB84 sifted QBER ($10^5$ rounds) & $0.30\%$ & -- \\
+BB84 finite-key secret key & $35{,}105$ bits, Alice $=$ Bob & $\eps_{\rm sec}=10^{-10}$, general attacks\\
+Intercept-resend ($f=0.5$) QBER & $12.68\%$ & $12.73\%$ (theory + baseline)\\
+Eve's information (intercept-resend) & $0.246$ bits/bit & $0.25$\\
+CHSH value ($2\times10^5$ rounds) & $2.743\pm0.008$ ($93\sigma$) & classical $\le2$, quantum $\le2\sqrt2$\\
+E91 key-round QBER & $1.10\%$ & --\\
+DI key, finite (collective attacks) & $4{,}177$ bits, Alice $=$ Bob & $\eps_{\rm sec}=10^{-10}$\\\bottomrule
+\end{tabular}
+\caption{Results on \texttt{ibm\_marrakesh}. The intercept-resend session aborts, as it should.}
+\label{tab:hw}
+\end{table}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{hardware/ibm_marrakesh_20261205T065627Z/hardware_summary.png}
+\caption{\texttt{ibm\_marrakesh}. Left: BB84 error rate by basis and bit value, showing
+the T1 asymmetry. Centre: CHSH correlators against the ideal $\ket{\Phi^+}$. Right:
+finite-key rate as a function of $N$, computed from the measured parameters.}
+\label{fig:hw}
+\end{figure}
+
+\paragraph{What the hardware revealed.}
+(i) \emph{T1 asymmetry.} Errors on bits sent as 1 occur at $0.53\%$, against $0.07\%$ for
+bits sent as 0, because $\ket1$ relaxes to $\ket0$ before readout but never the reverse.
+The $X$ basis shows the same pattern, since Bob's $H$ maps $\ket-$ to $\ket1$ before
+measurement. The symmetric noise models used in simulation miss this effect.
+(ii) \emph{A Cascade failure mode.} In a $10^4$-round cost probe, the 673-bit disclosed
+sample contained \emph{zero} errors although the true QBER was about $0.3\%$. With
+$k_1=\lceil0.73/\hat Q\rceil$, Cascade used a single block spanning the whole key, which
+cannot detect an even number of errors. Verification caught the mismatch and the session
+aborted safely. Block sizes now use the Laplace estimate $(k+1)/(n+2)$; a regression
+test fails with the old rule in 3 of 10 sessions.
+(iii) The E91 correlators are attenuated non-uniformly; the weakest is
+$E(A_1,B_2)=-0.660$, against an ideal $-0.707$. This reflects the combined effect of CZ
+gate error, relaxation and readout error on the Bell pair.
+
+\section{Limitations}
+\begin{itemize}\itemsep0pt
+\item On a single chip, the Bell test cannot close the locality loophole. ``Device-independent''
+  describes the security \emph{analysis}, which uses only $S$ and $Q$. It is not a physical
+  guarantee about separated, untrusted devices.
+\item The DI finite-key bound holds against collective (i.i.d.) attacks only.
+\item Randomness for basis and setting choices comes from a classical PRNG, and the
+  authenticated classical channel is assumed rather than implemented.
+\item In key-rate studies, $Q_{\rm tol}$ is set to the observed rate, as is conventional.
+  An operational deployment would fix it in advance.
+\end{itemize}
+
+\section{Reproducibility}
+The code (\texttt{src/qkd}), 68 automated tests, every figure script, the raw hardware
+rounds with their IBM job IDs, and an interactive Streamlit demo are available at
+\url{https://github.com/Kavya-Jain-coder/qkd-stack}. The command
+\begin{center}\small\texttt{python scripts/hardware\_analysis.py results/hardware/<run>}\end{center}
+reproduces every hardware number above from the saved data, without QPU access.
+
+\small
+\begin{thebibliography}{99}\itemsep0pt
+\bibitem{bb84} C.~H. Bennett and G.~Brassard, in \emph{Proc. IEEE Int. Conf. Computers, Systems and Signal Processing} (Bangalore, 1984), p.~175.
+\bibitem{ekert} A.~K. Ekert, Phys. Rev. Lett. \textbf{67}, 661 (1991).
+\bibitem{scarani} V.~Scarani \emph{et al.}, Rev. Mod. Phys. \textbf{81}, 1301 (2009).
+\bibitem{fuchs} C.~A. Fuchs, N.~Gisin, R.~B. Griffiths, C.-S. Niu, and A.~Peres, Phys. Rev. A \textbf{56}, 1163 (1997).
+\bibitem{chsh} J.~F. Clauser, M.~A. Horne, A.~Shimony, and R.~A. Holt, Phys. Rev. Lett. \textbf{23}, 880 (1969).
+\bibitem{acin} A.~Ac\'in, N.~Brunner, N.~Gisin, S.~Massar, S.~Pironio, and V.~Scarani, Phys. Rev. Lett. \textbf{98}, 230501 (2007).
+\bibitem{pironio} S.~Pironio \emph{et al.}, New J. Phys. \textbf{11}, 045021 (2009).
+\bibitem{clopper} C.~J. Clopper and E.~S. Pearson, Biometrika \textbf{26}, 404 (1934).
+\bibitem{cascade} G.~Brassard and L.~Salvail, in \emph{Advances in Cryptology -- EUROCRYPT '93}, LNCS \textbf{765}, 410 (1994).
+\bibitem{carter} J.~L. Carter and M.~N. Wegman, J. Comput. Syst. Sci. \textbf{18}, 143 (1979).
+\bibitem{renner} R.~Renner, PhD thesis, ETH Zurich (2005), arXiv:quant-ph/0512258.
+\bibitem{tomamichel} M.~Tomamichel, C.~C.~W. Lim, N.~Gisin, and R.~Renner, Nat. Commun. \textbf{3}, 634 (2012).
+\bibitem{hoeffding} W.~Hoeffding, J. Am. Stat. Assoc. \textbf{58}, 13 (1963).
+\bibitem{aep} M.~Tomamichel, R.~Colbeck, and R.~Renner, IEEE Trans. Inf. Theory \textbf{55}, 5840 (2009).
+\bibitem{eat} R.~Arnon-Friedman, F.~Dupuis, O.~Fawzi, R.~Renner, and T.~Vidick, Nat. Commun. \textbf{9}, 459 (2018).
+\end{thebibliography}
+\end{document}
