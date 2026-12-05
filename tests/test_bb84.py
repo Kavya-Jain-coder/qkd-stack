@@ -15,14 +15,14 @@ from qkd.security import BB84_QBER_THRESHOLD, bb84_asymptotic_key_rate, binary_e
 def test_matching_bases_are_deterministic_when_noiseless():
     bits = np.array([0, 1, 0, 1], dtype=np.uint8)
     bases = np.array([0, 0, 1, 1], dtype=np.uint8)
-    bob = run_quantum(bits, bases, bases, simulator_sampler())
+    bob, _ = run_quantum(bits, bases, bases, simulator_sampler())
     assert np.array_equal(bob, bits)
 
 
 def test_mismatched_bases_are_uniformly_random():
     n = 20_000
     bits = np.zeros(n, dtype=np.uint8)
-    bob = run_quantum(bits, np.zeros(n, np.uint8), np.ones(n, np.uint8), simulator_sampler())
+    bob, _ = run_quantum(bits, np.zeros(n, np.uint8), np.ones(n, np.uint8), simulator_sampler())
     assert abs(bob.mean() - 0.5) < 4 * 0.5 / np.sqrt(n)
 
 

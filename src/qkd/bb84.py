@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from qiskit import QuantumCircuit
+from qiskit import ClassicalRegister, QuantumCircuit, QuantumRegister
 from scipy.stats import beta
 
 Z_BASIS, X_BASIS = 0, 1
@@ -34,6 +34,8 @@ class RawRounds:
     alice_bases: np.ndarray
     bob_bases: np.ndarray
     bob_results: np.ndarray
+    attack_labels: np.ndarray | None = None  # 0 = untouched, 1 = Eve used Z, 2 = Eve used X
+    eve_results: np.ndarray | None = None    # Eve's guess of Alice's bit (valid where label > 0)
 
     @property
     def n(self) -> int:
@@ -71,21 +73,52 @@ def random_choices(n: int, rng: np.random.Generator):
     )
 
 
-def bb84_circuit(bit: int, alice_basis: int, bob_basis: int) -> QuantumCircuit:
-    """Alice prepares |bit> in her basis, the qubit crosses the channel, Bob measures."""
+def bb84_circuit(bit: int, alice_basis: int, bob_basis: int, attack=None, label: int = 0) -> QuantumCircuit:
+    """Alice prepares |bit> in her basis, the qubit crosses the channel, Bob measures.
+
+    Registers: signal qubit ``s``, Eve's ancillas ``e`` (if the attack needs them),
+    classical ``bob`` and ``eve``. If ``attack`` is given and ``label > 0``, Eve
+    interacts with the signal before the channel and reads out her probe at the end.
+    """
     a, b = "ZX"[alice_basis], "ZX"[bob_basis]
-    qc = QuantumCircuit(1, 1, name=f"bb84_{bit}{a}_{b}")
+    sig = QuantumRegister(1, "s")
+    regs = [sig]
+    anc = None
+    if attack is not None and attack.n_ancillas:
+        anc = QuantumRegister(attack.n_ancillas, "e")
+        regs.append(anc)
+    bob = ClassicalRegister(1, "bob")
+    regs.append(bob)
+    eve = None
+    if attack is not None:
+        eve = ClassicalRegister(1, "eve")
+        regs.append(eve)
+    qc = QuantumCircuit(*regs, name=f"bb84_{bit}{a}_{b}_L{label}")
+
+    s = sig[0]
     if bit:
-        qc.x(0)
+        qc.x(s)
     if alice_basis == X_BASIS:
-        qc.h(0)
+        qc.h(s)
     qc.barrier()
-    qc.id(0)  # quantum channel (noise / eavesdropper attach here)
+    if attack is not None and label:
+        attack.interact(qc, label - 1, s, anc, eve[0])
+        qc.barrier()
+    qc.id(s)  # quantum channel (noise attaches here, after Eve)
     qc.barrier()
     if bob_basis == X_BASIS:
-        qc.h(0)
-    qc.measure(0, 0)
+        qc.h(s)
+    qc.measure(s, bob[0])
+    if attack is not None and label:
+        attack.readout(qc, label - 1, anc, eve[0])
     return qc
+
+
+def _bits(pub_result, name: str, expected: int) -> np.ndarray:
+    bitstrings = getattr(pub_result.data, name).get_bitstrings()
+    if len(bitstrings) != expected:
+        raise RuntimeError(f"expected {expected} shots, got {len(bitstrings)}")
+    return np.fromiter((int(x) for x in bitstrings), dtype=np.uint8, count=expected)
 
 
 def run_quantum(
@@ -94,18 +127,22 @@ def run_quantum(
     bob_bases: np.ndarray,
     sampler,
     pass_manager=None,
-) -> np.ndarray:
-    """Execute all rounds on a SamplerV2 and return Bob's measurement results.
+    attack=None,
+    attack_labels: np.ndarray | None = None,
+):
+    """Execute all rounds on a SamplerV2. Returns (bob_results, eve_results | None).
 
-    ``pass_manager`` (e.g. from ``generate_preset_pass_manager(backend=...)``) is
-    required for real hardware, which only accepts ISA circuits.
+    Rounds are grouped by (attack label, bit, Alice basis, Bob basis): at most 24
+    distinct circuits. ``pass_manager`` is required for real hardware (ISA circuits).
     """
     n = len(alice_bits)
-    round_type = (alice_bits.astype(int) << 2) | (alice_bases.astype(int) << 1) | bob_bases
+    labels = np.zeros(n, dtype=int) if attack_labels is None else attack_labels.astype(int)
+    round_type = (((labels * 2 + alice_bits) * 2 + alice_bases) * 2 + bob_bases).astype(int)
+
     groups, circuits = [], []
     for t in np.unique(round_type):
         groups.append(np.flatnonzero(round_type == t))
-        circuits.append(bb84_circuit((t >> 2) & 1, (t >> 1) & 1, t & 1))
+        circuits.append(bb84_circuit((t >> 2) & 1, (t >> 1) & 1, t & 1, attack, t >> 3))
 
     if pass_manager is not None:
         circuits = pass_manager.run(circuits)
@@ -114,19 +151,21 @@ def run_quantum(
     result = sampler.run(pubs).result()
 
     bob = np.empty(n, dtype=np.uint8)
+    eve = np.zeros(n, dtype=np.uint8) if attack is not None else None
     for idx, pub_result in zip(groups, result):
-        creg = next(iter(pub_result.data.values()))
-        bitstrings = creg.get_bitstrings()
-        if len(bitstrings) != len(idx):
-            raise RuntimeError(f"expected {len(idx)} shots, got {len(bitstrings)}")
-        bob[idx] = np.fromiter((int(s) for s in bitstrings), dtype=np.uint8, count=len(idx))
-    return bob
+        bob[idx] = _bits(pub_result, "bob", len(idx))
+        if eve is not None:
+            eve[idx] = _bits(pub_result, "eve", len(idx))
+    return bob, eve
 
 
-def generate_raw_rounds(n: int, sampler, rng: np.random.Generator, pass_manager=None) -> RawRounds:
+def generate_raw_rounds(
+    n: int, sampler, rng: np.random.Generator, pass_manager=None, attack=None
+) -> RawRounds:
     a_bits, a_bases, b_bases = random_choices(n, rng)
-    b_results = run_quantum(a_bits, a_bases, b_bases, sampler, pass_manager)
-    return RawRounds(a_bits, a_bases, b_bases, b_results)
+    labels = attack.labels(n, rng) if attack is not None else None
+    b_results, e_results = run_quantum(a_bits, a_bases, b_bases, sampler, pass_manager, attack, labels)
+    return RawRounds(a_bits, a_bases, b_bases, b_results, labels, e_results)
 
 
 # --------------------------------------------------------------------------- #
