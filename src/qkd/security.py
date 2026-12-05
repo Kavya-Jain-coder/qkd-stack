@@ -20,3 +20,25 @@ def bb84_asymptotic_key_rate(qber: float | np.ndarray) -> float | np.ndarray:
 
 
 BB84_QBER_THRESHOLD = 0.110028  # root of 1 - 2h(Q) = 0
+
+
+# --------------------------------------------------------------------------- #
+# Device-independent QKD (CHSH)
+# --------------------------------------------------------------------------- #
+TSIRELSON_BOUND = 2 * np.sqrt(2)
+
+
+def di_eve_holevo(s: float | np.ndarray) -> float | np.ndarray:
+    """Upper bound on Eve's Holevo information about Alice's key bit, given CHSH value S
+    (collective attacks): chi(S) = h((1 + sqrt((S/2)^2 - 1)) / 2).
+    Acin et al., PRL 98, 230501 (2007); Pironio et al., NJP 11, 045021 (2009).
+    Equals 1 for S <= 2 (no violation: no security) and 0 at Tsirelson's bound."""
+    s = np.clip(np.asarray(s, dtype=float), 2.0, TSIRELSON_BOUND)
+    chi = binary_entropy((1 + np.sqrt(np.maximum((s / 2) ** 2 - 1, 0.0))) / 2)
+    return float(chi) if np.ndim(chi) == 0 else chi
+
+
+def di_key_rate(qber, s):
+    """Asymptotic DI key rate r = 1 - h(Q) - chi(S), clipped at 0."""
+    r = np.maximum(0.0, 1 - np.asarray(binary_entropy(qber)) - np.asarray(di_eve_holevo(s)))
+    return float(r) if np.ndim(r) == 0 else r

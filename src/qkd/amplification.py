@@ -60,11 +60,22 @@ def verify(alice: np.ndarray, bob: np.ndarray, eps_cor: float, rng: np.random.Ge
     return bool(np.array_equal(toeplitz_hash(alice, t, seed), toeplitz_hash(bob, t, seed)))
 
 
+def key_length(
+    n: int, eve_bits_per_bit: float, leak_ec: int, eps_sec: float = 1e-10, eps_cor: float = 1e-15
+) -> int:
+    """l = n (1 - eve_bits_per_bit) - leak_EC - log2(2 / (eps_sec^2 eps_cor)), floored at 0.
+
+    ``eve_bits_per_bit`` is the protocol-specific bound on Eve's knowledge per key bit:
+    h(e_ph) for BB84, chi(S) for device-independent QKD."""
+    l = n * (1 - eve_bits_per_bit) - leak_ec - np.log2(2 / (eps_sec**2 * eps_cor))
+    return max(0, int(np.floor(l)))
+
+
 def secure_key_length(
     n: int, phase_error_upper: float, leak_ec: int, eps_sec: float = 1e-10, eps_cor: float = 1e-15
 ) -> int:
-    l = n * (1 - float(binary_entropy(phase_error_upper))) - leak_ec - np.log2(2 / (eps_sec**2 * eps_cor))
-    return max(0, int(np.floor(l)))
+    """BB84: Eve's knowledge per bit is bounded by h(phase-error upper bound)."""
+    return key_length(n, float(binary_entropy(phase_error_upper)), leak_ec, eps_sec, eps_cor)
 
 
 # --------------------------------------------------------------------------- #

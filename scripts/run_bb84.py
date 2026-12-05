@@ -59,7 +59,7 @@ def main():
     print(f"Sifted key         : {len(sifted.alice)}  ({len(sifted.alice) / rounds.n:.3f})")
     print(f"Disclosed sample   : {est.n_sample}  ({est.n_errors} errors)")
     print(f"QBER estimate      : {est.qber:.4f}")
-    print(f"QBER upper ({est.confidence:.0%})  : {est.qber_upper:.4f}")
+    print(f"{f'QBER upper ({est.confidence:.0%})':<19}: {est.qber_upper:.4f}")
     print(f"QBER on kept key   : {true_q:.4f}  (oracle, simulation diagnostic only)")
     print(f"Key before EC      : {len(est.alice_key)} bits")
     if attack:
