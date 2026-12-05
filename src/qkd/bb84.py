@@ -64,13 +64,13 @@ class ParameterEstimate:
 # --------------------------------------------------------------------------- #
 # Quantum layer
 # --------------------------------------------------------------------------- #
-def random_choices(n: int, rng: np.random.Generator):
-    """Alice's bits, Alice's bases, Bob's bases. (Classical PRNG: fine for emulation,
-    a real deployment needs a certified RNG; see the E91 module for a DI source.)"""
+def random_choices(n: int, rng: np.random.Generator, p_z: float = 0.5):
+    """Alice's bits, Alice's bases, Bob's bases; each party picks Z with probability p_z.
+    (Classical PRNG: fine for emulation; a deployment needs a certified RNG.)"""
     return (
         rng.integers(0, 2, n, dtype=np.uint8),
-        rng.integers(0, 2, n, dtype=np.uint8),
-        rng.integers(0, 2, n, dtype=np.uint8),
+        (rng.random(n) >= p_z).astype(np.uint8),
+        (rng.random(n) >= p_z).astype(np.uint8),
     )
 
 
@@ -161,9 +161,9 @@ def run_quantum(
 
 
 def generate_raw_rounds(
-    n: int, sampler, rng: np.random.Generator, pass_manager=None, attack=None
+    n: int, sampler, rng: np.random.Generator, pass_manager=None, attack=None, p_z: float = 0.5
 ) -> RawRounds:
-    a_bits, a_bases, b_bases = random_choices(n, rng)
+    a_bits, a_bases, b_bases = random_choices(n, rng, p_z)
     labels = attack.labels(n, rng) if attack is not None else None
     b_results, e_results = run_quantum(a_bits, a_bases, b_bases, sampler, pass_manager, attack, labels)
     return RawRounds(a_bits, a_bases, b_bases, b_results, labels, e_results)

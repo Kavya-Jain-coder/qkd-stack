@@ -20,8 +20,9 @@ through the same `SamplerV2` interface.
 | Cascade error correction with leakage accounting, hash verification | ✅ |
 | Toeplitz privacy amplification, exact leakage analysis | ✅ |
 | E91 with CHSH test, device-independent key rate, compromised-device attack | ✅ |
-| Finite-key analysis | ⏳ |
-| IBM hardware campaign | ⏳ |
+| Finite-key analysis: BB84 (general attacks), DI-E91 (collective attacks) | ✅ |
+| IBM hardware pipeline: qubit selection, shot chunking, provenance, rehearsal on Fez snapshot | ✅ |
+| IBM hardware campaign on a real QPU | ⏳ |
 
 ## Results so far
 
@@ -115,6 +116,51 @@ DI key rate (blue) always stays below the fraction Eve truly does not know (1 �
 exact GF(2) check (`test_compromised_rounds_leave_eve_nothing_after_pa`) confirms that
 Eve has 0 bits of the final key.
 
+### Finite-key security
+![Finite-key rates vs rounds](results/finite_key.png)
+
+Asymptotic rates assume infinitely many rounds. With N rounds the statistical
+uncertainty has to be paid for explicitly:
+
+- **BB84, secure against general (coherent) attacks** (Tomamichel et al. 2012). The key
+  comes from Z-basis rounds, and the phase error comes from X-basis rounds with
+  confidence width μ = √[(n+k)/(nk) · (k+1)/k · ln(2/ε)]. Choosing Z more often (p_z) is
+  optimised for each N.
+- **DI-E91, secure against collective attacks.** A Hoeffding lower bound on each CHSH
+  correlator feeds into χ(S), and the quantum asymptotic equipartition property (AEP)
+  adds a √n smooth-min-entropy penalty. Security against fully general attacks would
+  require the entropy accumulation theorem (Arnon-Friedman et al. 2018), which is not
+  implemented here.
+
+The simulated sessions (points) match the analytic optimum (lines), and every one ends
+with identical keys. At 3% QBER, BB84 needs about 10⁴ rounds for any key, while DI
+needs about 10⁵ even at Q = 0. That gap is the experimental cost of device independence.
+
+### Hardware campaign: rehearsal on IBM Fez calibration data
+![Rehearsal on fake Fez](results/hardware/fake_fez_20261205T062741Z/hardware_summary.png)
+
+`hardware_campaign.py` runs on a real QPU or, for rehearsal, on a *fake backend*: a
+real calibration snapshot of IBM Fez (156-qubit Heron) simulated locally with that
+device's noise, through the same runtime code path. It picks the qubit (BB84) and the
+coupled pair (E91) with the lowest calibrated errors, records every job ID, and saves
+the raw rounds so `hardware_analysis.py` can re-analyse them without using QPU time.
+
+Rehearsal results:
+
+- **BB84:** sifted QBER 0.17%. A finite-key session (ε_sec = 10⁻¹⁰, general attacks)
+  gives **36,247 secret bits from 10⁵ rounds**.
+- **Intercept-resend:** QBER 12.63% against a predicted 12.63% (12.5% from Eve plus the
+  device baseline). Eve's information is 0.2505 against a theoretical 0.25. The protocol
+  aborts.
+- **E91:** **S = 2.780 ± 0.008, 99σ above the classical bound.** A finite-key DI session
+  yields 6,140 bits from 2×10⁵ rounds.
+
+**Finding from the rehearsal.** IBM Runtime's SamplerV2 rejects any job whose circuits
+use different shot counts, and this protocol needs different counts per round type.
+`ChunkingSampler` splits each request into pieces of one common size, chosen to minimise
+executed shots (about 1% overhead), and drops the surplus shots, which is unbiased
+because shots are i.i.d. A test with an equal-shots-only sampler covers this.
+
 ## Setup
 
 ```bash
@@ -134,6 +180,10 @@ python scripts/postprocessing_analysis.py             # week-3 figures
 python scripts/run_e91.py --noise 0.02                # one DI-E91 session
 python scripts/run_e91.py --compromised 1.0           # Eve's devices: Q = 0, S = 2, abort
 python scripts/e91_analysis.py                        # week-4 figures
+python scripts/finite_key_analysis.py                 # week-5 finite-key figure
+python scripts/hardware_campaign.py --backend fez     # rehearsal on Fez snapshot (local, free)
+python scripts/hardware_campaign.py --real            # real QPU (uses QPU time)
+python scripts/hardware_analysis.py results/hardware/<run>   # analyse saved data
 python scripts/run_bb84.py --n 4000 --ibm             # least-busy IBM QPU
 ```
 
@@ -162,7 +212,10 @@ src/qkd/reconciliation.py  Cascade error correction
 src/qkd/amplification.py   Toeplitz hashing, verification, key length, exact leakage (GF(2))
 src/qkd/pipeline.py        end-to-end BB84 and E91 sessions (shared Cascade + PA back end)
 src/qkd/security.py        entropy, BB84 and device-independent key-rate bounds
+src/qkd/finite_key.py      finite-key bounds: Tomamichel BB84, Hoeffding + AEP for DI
+src/qkd/hardware.py        qubit/pair selection, ChunkingSampler, fake/real IBM backends
 src/qkd/backends.py        Aer (ideal/noisy) and IBM Runtime samplers
 scripts/                   experiments and figures
+results/hardware/          raw campaign data (rounds, job IDs, calibration) + summaries
 tests/                     pytest suite
 ```

@@ -1,0 +1,89 @@
+{
+  "backend": "fake_fez",
+  "real_hardware": false,
+  "utc": "20261205T062741Z",
+  "seed": 5,
+  "experiments": {
+    "bb84": {
+      "rounds": 100000,
+      "layout": [
+        4
+      ],
+      "params": {
+        "p_z": 0.8
+      },
+      "calibration": {
+        "backend": "fake_fez",
+        "qubits": [
+          4
+        ],
+        "readout_error": {
+          "4": 0.00146484375
+        },
+        "sx_error": {
+          "4": 0.000212360695609903
+        }
+      },
+      "job_ids": [
+        "3a48c8a4-5061-47b7-8230-50214d02af1d"
+      ],
+      "shots_executed": 102486,
+      "wall_seconds": 29.4
+    },
+    "bb84_ir": {
+      "rounds": 40000,
+      "layout": [
+        4
+      ],
+      "params": {
+        "attack": "InterceptResend(f=0.5)"
+      },
+      "calibration": {
+        "backend": "fake_fez",
+        "qubits": [
+          4
+        ],
+        "readout_error": {
+          "4": 0.00146484375
+        },
+        "sx_error": {
+          "4": 0.000212360695609903
+        }
+      },
+      "job_ids": [
+        "eaf76b9c-9609-420c-b526-4bd996f2bf58"
+      ],
+      "shots_executed": 42368,
+      "wall_seconds": 26.4
+    },
+    "e91": {
+      "rounds": 200000,
+      "layout": [
+        96,
+        103
+      ],
+      "params": {},
+      "calibration": {
+        "backend": "fake_fez",
+        "qubits": [
+          96,
+          103
+        ],
+        "readout_error": {
+          "96": 0.00244140625,
+          "103": 0.0029296875
+        },
+        "sx_error": {
+          "96": 0.000166804294454422,
+          "103": 0.00023501087016754445
+        },
+        "cz_error": 0.004609295661890445
+      },
+      "job_ids": [
+        "ef7dc693-3192-46b4-902b-d811e6835275"
+      ],
+      "shots_executed": 201150,
+      "wall_seconds": 7.1
+    }
+  }
+}

@@ -132,10 +132,15 @@ class CompromisedDevices:
 
 
 def generate_e91_rounds(
-    n: int, sampler, rng: np.random.Generator, pass_manager=None, attack: CompromisedDevices | None = None
+    n: int, sampler, rng: np.random.Generator, pass_manager=None, attack: CompromisedDevices | None = None,
+    p_key: float | None = None,
 ) -> E91Rounds:
+    """``p_key``: probability Bob picks B0 (B1, B2 share the rest). None = uniform (1/3)."""
     a_set = rng.integers(0, len(ALICE_ANGLES), n, dtype=np.uint8)
-    b_set = rng.integers(0, len(BOB_ANGLES), n, dtype=np.uint8)
+    if p_key is None:
+        b_set = rng.integers(0, len(BOB_ANGLES), n, dtype=np.uint8)
+    else:
+        b_set = rng.choice(3, size=n, p=[p_key, (1 - p_key) / 2, (1 - p_key) / 2]).astype(np.uint8)
     a_out, b_out = np.empty(n, np.uint8), np.empty(n, np.uint8)
     fake = (rng.random(n) < attack.fraction) if attack is not None else np.zeros(n, dtype=bool)
     honest = ~fake
